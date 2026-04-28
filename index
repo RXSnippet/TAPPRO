@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TAP FRENZY</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --neon-cyan: #00f5ff;
+    --neon-pink: #ff2d78;
+    --neon-gold: #ffd700;
+    --neon-green: #39ff14;
+    --neon-purple: #bf00ff;
+    --bg: #020010;
+    --panel: rgba(0,245,255,0.04);
+    --border: rgba(0,245,255,0.2);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Orbitron', sans-serif;
+    color: var(--neon-cyan);
+    min-height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    user-select: none;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.04) 1px, transparent 1px);
+    background-size: 50px 50px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Ambient glow orbs */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.15;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .orb1 { width: 400px; height: 400px; background: var(--neon-purple); top: -100px; left: -100px; }
+  .orb2 { width: 300px; height: 300px; background: var(--neon-pink); bottom: -80px; right: -80px; }
+  .orb3 { width: 250px; height: 250px; background: var(--neon-cyan); top: 50%; left: 50%; transform: translate(-50%,-50%); }
+
+  /* HUD top bar */
+  .hud {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 28px;
+    background: rgba(0,0,0,0.5);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    z-index: 100;
+  }
+
+  .hud-title {
+    font-size: 1.3rem;
+    font-weight: 900;
+    letter-spacing: 0.3em;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 10px var(--neon-cyan), 0 0 30px var(--neon-cyan);
+  }
+
+  .high-score-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .high-score-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    color: rgba(0,245,255,0.5);
+    letter-spacing: 0.2em;
+  }
+  .high-score-val {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--neon-gold);
+    text-shadow: 0 0 10px var(--neon-gold);
+  }
+
+  /* Main game container */
+  .game {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    z-index: 10;
+    position: relative;
+  }
+
+  /* Stats row */
+  .stats-row {
+    display: flex;
+    gap: 20px;
+    align-items: stretch;
+  }
+
+  .stat-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 22px;
+    text-align: center;
+    backdrop-filter: blur(6px);
+    min-width: 120px;
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-box::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--neon-cyan), transparent);
+  }
+  .stat-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.55rem;
+    letter-spacing: 0.25em;
+    color: rgba(0,245,255,0.5);
+    margin-bottom: 4px;
+  }
+  .stat-val {
+    font-size: 1.4rem;
+    font-weight: 900;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 8px var(--neon-cyan);
+    transition: transform 0.1s;
+  }
+  .stat-val.bump { animation: bump 0.15s ease-out; }
+
+  /* Multiplier special styling */
+  #mult-val.x2 { color: var(--neon-green); text-shadow: 0 0 10px var(--neon-green); }
+  #mult-val.x4 { color: var(--neon-gold); text-shadow: 0 0 15px var(--neon-gold), 0 0 30px var(--neon-gold); }
+
+  /* Progress bars */
+  .progress-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 380px;
+  }
+
+  .progress-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .progress-header {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    color: rgba(0,245,255,0.6);
+    letter-spacing: 0.15em;
+  }
+  .progress-bar {
+    height: 8px;
+    background: rgba(0,245,255,0.08);
+    border: 1px solid rgba(0,245,255,0.15);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.3s ease;
+    position: relative;
+  }
+  .progress-fill::after {
+    content: '';
+    position: absolute;
+    right: 0; top: 0; bottom: 0;
+    width: 6px;
+    background: rgba(255,255,255,0.6);
+    filter: blur(2px);
+    border-radius: 50%;
+  }
+  .pb-cyan .progress-fill { background: linear-gradient(90deg, var(--neon-purple), var(--neon-cyan)); }
+  .pb-orange .progress-fill { background: linear-gradient(90deg, #ff6b00, #ffd700); }
+  .pb-pink .progress-fill { background: linear-gradient(90deg, var(--neon-pink), var(--neon-purple)); }
+
+  /* TAP BUTTON */
+  .tap-area {
+    position: relative;
+    width: 200px;
+    height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .tap-btn {
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, rgba(0,245,255,0.25), rgba(0,0,50,0.8));
+    border: 2px solid var(--neon-cyan);
+    box-shadow:
+      0 0 20px var(--neon-cyan),
+      0 0 40px rgba(0,245,255,0.3),
+      inset 0 0 30px rgba(0,245,255,0.1);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: transform 0.08s ease, box-shadow 0.08s ease;
+    position: relative;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .tap-btn:active, .tap-btn.pressed {
+    transform: scale(0.93);
+    box-shadow:
+      0 0 40px var(--neon-cyan),
+      0 0 80px rgba(0,245,255,0.4),
+      inset 0 0 50px rgba(0,245,255,0.2);
+  }
+
+  .tap-btn .btn-icon {
+    font-size: 3.2rem;
+    line-height: 1;
+    filter: drop-shadow(0 0 8px var(--neon-cyan));
+    transition: transform 0.08s;
+  }
+
+  .tap-btn .btn-text {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 8px var(--neon-cyan);
+  }
+
+  /* Ripple ring */
+  .ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 2px solid var(--neon-cyan);
+    width: 180px; height: 180px;
+    opacity: 0;
+    pointer-events: none;
+    animation: ring-out 0.6s ease-out forwards;
+  }
+
+  /* Golden mode */
+  .golden-mode .tap-btn {
+    background: radial-gradient(circle at 35% 35%, rgba(255,215,0,0.3), rgba(40,20,0,0.8));
+    border-color: var(--neon-gold);
+    box-shadow: 0 0 30px var(--neon-gold), 0 0 60px rgba(255,215,0,0.3), inset 0 0 40px rgba(255,215,0,0.1);
+  }
+  .golden-mode .ring { border-color: var(--neon-gold); }
+  .golden-mode .btn-icon, .golden-mode .btn-text {
+    color: var(--neon-gold) !important;
+    text-shadow: 0 0 12px var(--neon-gold) !important;
+    filter: drop-shadow(0 0 8px var(--neon-gold)) !important;
+  }
+
+  /* Milestone toast */
+  .toast {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.5);
+    background: rgba(0,0,20,0.95);
+    border: 2px solid var(--neon-cyan);
+    border-radius: 20px;
+    padding: 30px 50px;
+    text-align: center;
+    z-index: 200;
+    opacity: 0;
+    pointer-events: none;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 0 40px rgba(0,245,255,0.3), inset 0 0 40px rgba(0,245,255,0.05);
+  }
+
+  .toast.show {
+    animation: toast-show 2.5s ease forwards;
+  }
+
+  .toast.gold-toast {
+    border-color: var(--neon-gold);
+    box-shadow: 0 0 60px rgba(255,215,0,0.5), inset 0 0 40px rgba(255,215,0,0.05);
+  }
+
+  .toast-icon { font-size: 3.5rem; margin-bottom: 8px; }
+  .toast-title {
+    font-size: 1.6rem;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    margin-bottom: 6px;
+  }
+  .toast-sub {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: rgba(255,255,255,0.7);
+  }
+
+  /* Floating tap numbers */
+  .float-num {
+    position: fixed;
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: 1.5rem;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 10px var(--neon-cyan);
+    pointer-events: none;
+    z-index: 150;
+    animation: float-up 1s ease-out forwards;
+  }
+
+  /* Particle canvas */
+  #particles {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* Bonus flash */
+  .bonus-flash {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle, rgba(255,45,120,0.25), transparent 60%);
+    pointer-events: none;
+    z-index: 50;
+    opacity: 0;
+    animation: flash 0.5s ease-out forwards;
+  }
+
+  /* Footer */
+  .footer {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    text-align: center;
+    padding: 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    color: rgba(0,245,255,0.3);
+    z-index: 100;
+    border-top: 1px solid rgba(0,245,255,0.08);
+  }
+  .footer span { color: var(--neon-pink); text-shadow: 0 0 8px var(--neon-pink); }
+
+  /* Combo display */
+  .combo-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: rgba(0,245,255,0.5);
+  }
+  .combo-dots {
+    display: flex;
+    gap: 4px;
+  }
+  .combo-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: rgba(0,245,255,0.15);
+    border: 1px solid rgba(0,245,255,0.3);
+    transition: all 0.1s;
+  }
+  .combo-dot.lit {
+    background: var(--neon-cyan);
+    box-shadow: 0 0 6px var(--neon-cyan);
+  }
+
+  /* Animations */
+  @keyframes bump {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.3); }
+    100% { transform: scale(1); }
+  }
+
+  @keyframes ring-out {
+    0% { opacity: 0.7; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.8); }
+  }
+
+  @keyframes float-up {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    80% { opacity: 0.8; }
+    100% { opacity: 0; transform: translateY(-80px) scale(1.3); }
+  }
+
+  @keyframes toast-show {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+    15% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+    25% { transform: translate(-50%, -50%) scale(1); }
+    70% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+  }
+
+  @keyframes flash {
+    0% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 20px var(--neon-cyan), 0 0 40px rgba(0,245,255,0.3), inset 0 0 30px rgba(0,245,255,0.1); }
+    50% { box-shadow: 0 0 35px var(--neon-cyan), 0 0 70px rgba(0,245,255,0.5), inset 0 0 50px rgba(0,245,255,0.15); }
+  }
+
+  .tap-btn { animation: pulse-glow 2s ease-in-out infinite; }
+  .tap-btn:active { animation: none; }
+
+  @keyframes golden-pulse {
+    0%, 100% { box-shadow: 0 0 30px var(--neon-gold), 0 0 60px rgba(255,215,0,0.3), inset 0 0 40px rgba(255,215,0,0.1); }
+    50% { box-shadow: 0 0 60px var(--neon-gold), 0 0 100px rgba(255,215,0,0.5), inset 0 0 70px rgba(255,215,0,0.2); }
+  }
+  .golden-mode .tap-btn { animation: golden-pulse 1.5s ease-in-out infinite; }
+
+  @keyframes scanline {
+    0% { top: -5%; }
+    100% { top: 105%; }
+  }
+  .scanline {
+    position: fixed;
+    left: 0; right: 0;
+    height: 2px;
+    background: rgba(0,245,255,0.06);
+    pointer-events: none;
+    z-index: 1;
+    animation: scanline 4s linear infinite;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="particles"></canvas>
+<div class="scanline"></div>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<!-- HUD -->
+<div class="hud">
+  <div class="hud-title">TAP FRENZY</div>
+  <div class="high-score-box">
+    <div class="high-score-label">⬛ HIGH SCORE</div>
+    <div class="high-score-val" id="high-score">0</div>
+  </div>
+</div>
+
+<!-- Toast notification -->
+<div class="toast" id="toast">
+  <div class="toast-icon" id="toast-icon">⚡</div>
+  <div class="toast-title" id="toast-title">MILESTONE!</div>
+  <div class="toast-sub" id="toast-sub">Keep tapping!</div>
+</div>
+
+<!-- GAME -->
+<div class="game" id="game-area">
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-box">
+      <div class="stat-label">TOTAL TAPS</div>
+      <div class="stat-val" id="tap-val">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">MULTIPLIER</div>
+      <div class="stat-val" id="mult-val">×1</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">SCORE</div>
+      <div class="stat-val" id="score-val">0</div>
+    </div>
+  </div>
+
+  <!-- Progress bars -->
+  <div class="progress-section">
+    <!-- To next milestone -->
+    <div class="progress-item pb-cyan">
+      <div class="progress-header">
+        <span id="pb1-label">NEXT: ×2 BOOST @ 10 TAPS</span>
+        <span id="pb1-count">0 / 10</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="pb1-fill" style="width:0%"></div>
+      </div>
+    </div>
+
+    <!-- Bonus 67-tap counter -->
+    <div class="progress-item pb-orange">
+      <div class="progress-header">
+        <span>⚡ BONUS BLAST IN</span>
+        <span id="pb2-count">67 TAPS</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="pb2-fill" style="width:0%"></div>
+      </div>
+    </div>
+
+    <!-- Combo dots -->
+    <div class="combo-bar">
+      <span>COMBO</span>
+      <div class="combo-dots" id="combo-dots">
+        <!-- filled dynamically -->
+      </div>
+      <span id="combo-count">0</span>
+    </div>
+  </div>
+
+  <!-- TAP BUTTON -->
+  <div class="tap-area" id="tap-area">
+    <button class="tap-btn" id="tap-btn" onclick="handleTap(event)">
+      <div class="btn-icon" id="btn-icon">👆</div>
+      <div class="btn-text">TAP!</div>
+    </button>
+  </div>
+
+  <!-- Milestone badges row -->
+  <div style="display:flex;gap:12px;align-items:center;">
+    <div id="badge-2x" style="opacity:0.25;transition:opacity 0.3s;font-size:0.7rem;font-family:'Share Tech Mono',monospace;color:var(--neon-green);text-shadow:0 0 6px var(--neon-green);border:1px solid;border-radius:6px;padding:4px 10px;letter-spacing:0.15em;">✓ ×2</div>
+    <div id="badge-hammer" style="opacity:0.25;transition:opacity 0.3s;font-size:0.7rem;font-family:'Share Tech Mono',monospace;color:#ff6b00;text-shadow:0 0 6px #ff6b00;border:1px solid;border-radius:6px;padding:4px 10px;letter-spacing:0.15em;">🔨 HAMMER</div>
+    <div id="badge-4x" style="opacity:0.25;transition:opacity 0.3s;font-size:0.7rem;font-family:'Share Tech Mono',monospace;color:var(--neon-gold);text-shadow:0 0 6px var(--neon-gold);border:1px solid;border-radius:6px;padding:4px 10px;letter-spacing:0.15em;">🔨 GOLDEN ×4</div>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="footer">MADE BY <span>RUPAM</span> WITH THE HELP OF CLAUDE</div>
+
+<script>
+// ── Game State ──────────────────────────────────────────────
+let taps = 0;
+let score = 0;
+let multiplier = 1;
+let highScore = 0;
+let bonusCounter = 0; // tracks taps since last bonus blast
+const BONUS_INTERVAL = 67;
+const BONUS_AMOUNT = 222;
+
+let milestone10 = false;
+let milestone100 = false;
+let milestone10000 = false;
+let isGolden = false;
+
+let combo = 0;
+let comboTimer = null;
+const MAX_COMBO_DOTS = 10;
+
+// ── DOM refs ─────────────────────────────────────────────────
+const tapVal   = document.getElementById('tap-val');
+const multVal  = document.getElementById('mult-val');
+const scoreVal = document.getElementById('score-val');
+const highEl   = document.getElementById('high-score');
+const pb1Fill  = document.getElementById('pb1-fill');
+const pb1Count = document.getElementById('pb1-count');
+const pb1Label = document.getElementById('pb1-label');
+const pb2Fill  = document.getElementById('pb2-fill');
+const pb2Count = document.getElementById('pb2-count');
+const tapBtn   = document.getElementById('tap-btn');
+const btnIcon  = document.getElementById('btn-icon');
+const gameArea = document.getElementById('game-area');
+const comboDots = document.getElementById('combo-dots');
+const comboCount = document.getElementById('combo-count');
+const toast    = document.getElementById('toast');
+const toastIcon  = document.getElementById('toast-icon');
+const toastTitle = document.getElementById('toast-title');
+const toastSub   = document.getElementById('toast-sub');
+
+// ── Particle system ──────────────────────────────────────────
+const canvas = document.getElementById('particles');
+const ctx = canvas.getContext('2d');
+let particles = [];
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 1.5 + Math.random() * 4;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 1,
+      life: 1,
+      decay: 0.02 + Math.random() * 0.03,
+      size: 2 + Math.random() * 4,
+      color
+    });
+  }
+}
+
+function animateParticles() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles = particles.filter(p => p.life > 0);
+  for (const p of particles) {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.08; // gravity
+    p.life -= p.decay;
+    ctx.save();
+    ctx.globalAlpha = p.life;
+    ctx.shadowBlur = 12;
+    ctx.shadowColor = p.color;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  requestAnimationFrame(animateParticles);
+}
+animateParticles();
+
+// ── Ripple ring ──────────────────────────────────────────────
+function spawnRing() {
+  const ring = document.createElement('div');
+  ring.className = 'ring';
+  document.getElementById('tap-area').appendChild(ring);
+  ring.addEventListener('animationend', () => ring.remove());
+}
+
+// ── Floating number ──────────────────────────────────────────
+function spawnFloat(x, y, text, color) {
+  const el = document.createElement('div');
+  el.className = 'float-num';
+  el.textContent = text;
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  el.style.color = color;
+  el.style.textShadow = `0 0 10px ${color}`;
+  document.body.appendChild(el);
+  el.addEventListener('animationend', () => el.remove());
+}
+
+// ── Bonus flash overlay ──────────────────────────────────────
+function flashOverlay(color) {
+  const el = document.createElement('div');
+  el.className = 'bonus-flash';
+  el.style.background = `radial-gradient(circle, ${color}40, transparent 60%)`;
+  document.body.appendChild(el);
+  el.addEventListener('animationend', () => el.remove());
+}
+
+// ── Toast ────────────────────────────────────────────────────
+let toastTimeout;
+function showToast(icon, title, sub, isGold = false) {
+  toast.classList.remove('show', 'gold-toast');
+  void toast.offsetWidth; // reflow
+  toastIcon.textContent = icon;
+  toastTitle.textContent = title;
+  toastSub.textContent = sub;
+  if (isGold) toast.classList.add('gold-toast');
+  toast.classList.add('show');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => toast.classList.remove('show'), 2600);
+}
+
+// ── Combo ────────────────────────────────────────────────────
+function buildComboDots() {
+  comboDots.innerHTML = '';
+  for (let i = 0; i < MAX_COMBO_DOTS; i++) {
+    const d = document.createElement('div');
+    d.className = 'combo-dot' + (i < combo ? ' lit' : '');
+    comboDots.appendChild(d);
+  }
+  comboCount.textContent = combo;
+}
+
+function incrementCombo() {
+  combo = Math.min(combo + 1, MAX_COMBO_DOTS);
+  clearTimeout(comboTimer);
+  comboTimer = setTimeout(() => { combo = 0; buildComboDots(); }, 1200);
+  buildComboDots();
+}
+
+// ── Update UI ────────────────────────────────────────────────
+function updateUI() {
+  tapVal.textContent = taps;
+  scoreVal.textContent = score.toLocaleString();
+  multVal.textContent = '×' + multiplier;
+
+  // Multiplier color
+  multVal.className = 'stat-val';
+  if (multiplier === 4) multVal.classList.add('x4');
+  else if (multiplier >= 2) multVal.classList.add('x2');
+
+  // High score
+  if (score > highScore) {
+    highScore = score;
+    highEl.textContent = highScore.toLocaleString();
+  }
+
+  // Progress bar 1 – next milestone
+  let nextMile, label;
+  if (!milestone10) { nextMile = 10; label = 'NEXT: ×2 BOOST @ 10 TAPS'; }
+  else if (!milestone100) { nextMile = 100; label = 'NEXT: 🔨 HAMMER @ 100 TAPS'; }
+  else if (!milestone10000) { nextMile = 10000; label = 'NEXT: 🔨 GOLDEN × 4 @ 10K TAPS'; }
+  else { nextMile = taps; label = '✓ ALL MILESTONES UNLOCKED'; }
+
+  pb1Label.textContent = label;
+  const prevMile = !milestone10 ? 0 : !milestone100 ? 10 : !milestone10000 ? 100 : 10000;
+  const pct = nextMile === taps ? 100 : Math.min(100, ((taps - prevMile) / (nextMile - prevMile)) * 100);
+  pb1Fill.style.width = pct + '%';
+  pb1Count.textContent = taps + ' / ' + nextMile;
+
+  // Progress bar 2 – bonus blast
+  const bonusPct = (bonusCounter / BONUS_INTERVAL) * 100;
+  pb2Fill.style.width = bonusPct + '%';
+  pb2Count.textContent = (BONUS_INTERVAL - bonusCounter) + ' TAPS LEFT';
+
+  // Golden mode
+  if (isGolden) gameArea.classList.add('golden-mode');
+  else gameArea.classList.remove('golden-mode');
+}
+
+// ── Bump animation helper ─────────────────────────────────────
+function bump(el) {
+  el.classList.remove('bump');
+  void el.offsetWidth;
+  el.classList.add('bump');
+}
+
+// ── Check milestones ──────────────────────────────────────────
+function checkMilestones() {
+  if (!milestone10 && taps >= 10) {
+    milestone10 = true;
+    multiplier = Math.max(multiplier, 2);
+    document.getElementById('badge-2x').style.opacity = '1';
+    showToast('⚡', '×2 MULTIPLIER!', 'Your taps now count DOUBLE!');
+    flashOverlay('#39ff14');
+    spawnParticles(window.innerWidth/2, window.innerHeight/2, '#39ff14', 50);
+    bump(multVal);
+  }
+
+  if (!milestone100 && taps >= 100) {
+    milestone100 = true;
+    btnIcon.textContent = '🔨';
+    document.getElementById('badge-hammer').style.opacity = '1';
+    showToast('🔨', 'HAMMER UNLOCKED!', 'You\'ve hit 100 taps — SMASH \'EM!');
+    flashOverlay('#ff6b00');
+    spawnParticles(window.innerWidth/2, window.innerHeight/2, '#ff8800', 80);
+  }
+
+  if (!milestone10000 && taps >= 10000) {
+    milestone10000 = true;
+    isGolden = true;
+    multiplier = 4;
+    btnIcon.textContent = '🔨';
+    document.getElementById('badge-4x').style.opacity = '1';
+    showToast('🏆', 'GOLDEN HAMMER!', '×4 MULTIPLIER ACTIVATED — LEGENDARY!', true);
+    flashOverlay('#ffd700');
+    for (let i = 0; i < 5; i++) {
+      setTimeout(() => {
+        spawnParticles(window.innerWidth/2, window.innerHeight/2, '#ffd700', 60);
+        spawnParticles(window.innerWidth/2, window.innerHeight/2, '#ff8800', 30);
+      }, i * 200);
+    }
+    bump(multVal);
+  }
+}
+
+// ── Handle 67-tap bonus ───────────────────────────────────────
+function checkBonusBlast() {
+  bonusCounter++;
+  if (bonusCounter >= BONUS_INTERVAL) {
+    bonusCounter = 0;
+    const gained = BONUS_AMOUNT;
+    taps += gained;
+    score += gained * multiplier;
+    showToast('💥', '+222 BLAST!', `${gained} bonus taps detonated!`);
+    flashOverlay('#ff2d78');
+    spawnParticles(window.innerWidth/2, window.innerHeight/2, '#ff2d78', 100);
+
+    const rect = tapBtn.getBoundingClientRect();
+    spawnFloat(rect.left + rect.width/2, rect.top - 20, `+${gained} BONUS!`, '#ff2d78');
+    bump(tapVal);
+    bump(scoreVal);
+    checkMilestones();
+    updateUI();
+  }
+}
+
+// ── Main tap handler ──────────────────────────────────────────
+function handleTap(e) {
+  taps += multiplier;
+  score += multiplier;
+
+  // Combo bonus
+  incrementCombo();
+  const comboBonus = Math.floor(combo / 5);
+  if (comboBonus > 0) {
+    score += comboBonus * multiplier;
+  }
+
+  // Button press visual
+  tapBtn.classList.add('pressed');
+  setTimeout(() => tapBtn.classList.remove('pressed'), 100);
+
+  // Ripple
+  spawnRing();
+
+  // Particles
+  const rect = tapBtn.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const color = isGolden ? '#ffd700' : milestone10 ? '#39ff14' : '#00f5ff';
+  spawnParticles(cx, cy, color, 15 + combo * 2);
+
+  // Float number
+  const offsetX = (Math.random() - 0.5) * 100;
+  const offsetY = -40 + (Math.random() - 0.5) * 40;
+  const floatText = comboBonus > 0 ? `+${multiplier + comboBonus * multiplier}` : `+${multiplier}`;
+  spawnFloat(cx + offsetX, cy + offsetY, floatText, color);
+
+  // Bump score
+  bump(scoreVal);
+  bump(tapVal);
+
+  // Check 67-tap bonus
+  checkBonusBlast();
+
+  // Check milestones
+  checkMilestones();
+
+  // Update
+  updateUI();
+}
+
+// Keyboard support
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.code === 'Enter') {
+    e.preventDefault();
+    handleTap(e);
+  }
+});
+
+// ── Init ──────────────────────────────────────────────────────
+buildComboDots();
+updateUI();
+
+// Show start hint
+setTimeout(() => {
+  showToast('👆', 'TAP TO BEGIN!', 'Hit 10 taps for your first boost!');
+}, 600);
+</script>
+</body>
+</html>
